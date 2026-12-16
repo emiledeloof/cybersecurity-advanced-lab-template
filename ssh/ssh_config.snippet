@@ -1,0 +1,41 @@
+# ============================================================================
+# Cybersecurity Advanced lab (CSA) - bastion/jump setup
+# Append this block to your host's ~/.ssh/config.
+# Usage:  ssh csa-web | ssh csa-database | ssh csa-dns | ...
+# Internal machines are reached through a bastion (ProxyJump) automatically.
+# ============================================================================
+Host csa-*
+    User csa
+    IdentityFile ~/.ssh/csa_ed25519
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    UserKnownHostsFile ~/.ssh/known_hosts_csa
+
+# --- Reachable directly from the host on the fake internet (vboxnet7) ---
+Host csa-isprouter
+    HostName 192.168.62.254
+Host csa-companyrouter
+    HostName 192.168.62.253
+Host csa-homerouter
+    HostName 192.168.62.42
+Host csa-red
+    HostName 192.168.62.66
+
+# --- Internal company LAN (172.30.0.0/16): jump via companyrouter ---
+Host csa-dns
+    HostName 172.30.0.4
+    ProxyJump csa-companyrouter
+Host csa-web
+    HostName 172.30.0.10
+    ProxyJump csa-companyrouter
+Host csa-database
+    HostName 172.30.0.15
+    ProxyJump csa-companyrouter
+Host csa-employee
+    HostName 172.30.0.123
+    ProxyJump csa-companyrouter
+
+# --- Employee home LAN (172.10.10.0/24): jump via homerouter ---
+Host csa-remote-employee
+    HostName 172.10.10.123
+    ProxyJump csa-homerouter

@@ -1,0 +1,59 @@
+# Attacker machine "red" on the fake internet (192.168.62.0/24).
+# Kept separate from the main lab Vagrantfile on purpose: run `vagrant up` once
+# from this directory, then manage the VM with VirtualBox / VBoxManage / ssh.
+
+HOST_ONLY_NETWORK = "vboxnet7" # Same host-only network as in ../Vagrantfile
+
+Vagrant.configure("2") do |config|
+    config.vm.define "red" do |host|
+        host.vm.box = "hogenttin/debian-13"
+        host.vm.hostname = "red"
+        host.vm.synced_folder ".", "/vagrant", disabled: true
+
+        host.vm.network "private_network", ip: "192.168.62.66", netmask: "255.255.255.0", name: HOST_ONLY_NETWORK
+
+        host.vm.provider :virtualbox do |v|
+            v.name = "red"
+            v.cpus = "2"
+            v.memory = "2048"
+        end
+
+        host.vm.provision "shell", inline: <<-SHELL
+            set -e
+
+            # Don't take the default route or DNS from the Vagrant NAT
+            # interface (eth0); it gets disabled after setup anyway.
+            if ! grep -q "^interface eth0" /etc/dhcpcd.conf; then
+                printf '\ninterface eth0\nnogateway\nnohook resolv.conf\n' >> /etc/dhcpcd.conf
+            fi
+
+            # Default gateway = isprouter (appended to Vagrant's eth1 stanza)
+            if ! grep -q "gateway 192.168.62.254" /etc/network/interfaces; then
+                echo "      gateway 192.168.62.254" >> /etc/network/interfaces
+            fi
+
+            # Apply now: make dhcpcd re-read its config, drop the NAT default
+            # route and add the one via isprouter
+            dhcpcd -n eth0 || true
+            sleep 2
+            ip route del default dev eth0 2>/dev/null || true
+            ip -6 route del default dev eth0 2>/dev/null || true
+            ip route replace default via 192.168.62.254 dev eth1
+
+            # DNS = unbound on isprouter (also resolves cybersec.internal).
+            # Written AFTER the dhcpcd rebind above, otherwise dhcpcd overwrites it.
+            rm -f /etc/resolv.conf
+            printf 'search cybersec.internal\nnameserver 192.168.62.254\n' > /etc/resolv.conf
+
+            # Allow password SSH login like the other lab machines (vagrant/vagrant)
+            echo "vagrant:vagrant" | chpasswd
+            echo "PasswordAuthentication yes" > /etc/ssh/sshd_config.d/10-lab.conf
+            systemctl restart ssh
+
+            # Basic attacker/network tooling (now downloaded via isprouter)
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y nmap dnsutils tcpdump curl netcat-openbsd traceroute
+        SHELL
+    end
+end

@@ -17,8 +17,8 @@ fake_internet:
       ansible_host: 192.168.62.253
     isprouter:
       ansible_host: 192.168.62.254
-    # red:
-    #   ansible_host: 192.168.62.66
+    red:
+      ansible_host: 192.168.62.66
     homerouter:
       ansible_host: 192.168.62.42
 
