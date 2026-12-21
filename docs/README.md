@@ -4,7 +4,15 @@ My own notes and documentation for the cybersecurity advanced lab, built up per
 lesson. Everything here was verified against the running environment, not just
 read from the templates.
 
-## Index
+## Quick answers (start here)
+
+Every theory + lab question per lesson, answered briefly, with links to the details below.
+
+- [lesson-1-answers.md](./lesson-1-answers.md): Swiss cheese, DNS, tcpdump/Wireshark, capture-lab1.pcap, network questions, zone transfer
+- [lesson-2-answers.md](./lesson-2-answers.md): firewalls, DMZ, nmap states, systemd, proxies, red-team attacks, segmentation
+- [lesson-3-answers.md](./lesson-3-answers.md): SSH keys/config, bastion, `-L`/`-R`, SOCKS, port forwarding questions
+
+## Detailed write-ups
 
 | Document | What's in it |
 |----------|--------------|

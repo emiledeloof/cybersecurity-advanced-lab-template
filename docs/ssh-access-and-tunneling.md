@@ -95,6 +95,12 @@ replaced that with the recommended setup:
   authentication to the target happens **end-to-end from the host**, so the
   bastion never sees the key or the target session in clear. (This is the key
   difference from agent forwarding — see §4's critique.)
+- **The other direction:** on the first connection each machine's **public host
+  key** is sent to the host and stored in `~/.ssh/known_hosts_csa`
+  (`StrictHostKeyChecking accept-new` = trust on first use). That is how later
+  connections detect a man-in-the-middle.
+- The **client config** (`~/.ssh/config`) and the private key stay only on the
+  host; nothing about the jump setup is configured on the bastion.
 
 ---
 
