@@ -94,7 +94,8 @@ borg key export --paper :: ~/borg-key-paper.txt   # human-readable, printable
 borg key export :: ~/borg-key.txt
 ```
 - Store these **outside the repository**, e.g. in a password manager or on paper. If the repository's key gets corrupted or deleted, the backups are unreadable without this copy and the passphrase.
-- Both are currently in `~csa` on web. **Move them off the VM** (and also store the passphrase from `~/.borg-passphrase` somewhere safe).
+- Copies are in the repo: [`backup/borg-key.txt`](../backup/borg-key.txt), [`borg-key-paper.txt`](../backup/borg-key-paper.txt) and [`borg-passphrase`](../backup/borg-passphrase). They're committed on purpose for this lab; never do this with real backups.
+- To restore access on a new client: `borg key import ssh://csa@172.30.0.15/~/backups backup/borg-key.txt`, then use the passphrase.
 
 ### 6-8. Backups `first` and `second`; sizes, chunks
 ```bash
