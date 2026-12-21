@@ -11,6 +11,7 @@ Every theory + lab question per lesson, answered briefly, with links to the deta
 - [lesson-1-answers.md](./lesson-1-answers.md): Swiss cheese, DNS, tcpdump/Wireshark, capture-lab1.pcap, network questions, zone transfer
 - [lesson-2-answers.md](./lesson-2-answers.md): firewalls, DMZ, nmap states, systemd, proxies, red-team attacks, segmentation
 - [lesson-3-answers.md](./lesson-3-answers.md): SSH keys/config, bastion, `-L`/`-R`, SOCKS, port forwarding questions
+- [honeypot.md](./honeypot.md): lesson 4. Honeypots, honey/canary tokens, Docker security, Cowrie setup on companyrouter + attack results
 
 ## Detailed write-ups
 
