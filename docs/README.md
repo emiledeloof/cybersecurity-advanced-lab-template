@@ -12,6 +12,7 @@ Every theory + lab question per lesson, answered briefly, with links to the deta
 - [lesson-2-answers.md](./lesson-2-answers.md): firewalls, DMZ, nmap states, systemd, proxies, red-team attacks, segmentation
 - [lesson-3-answers.md](./lesson-3-answers.md): SSH keys/config, bastion, `-L`/`-R`, SOCKS, port forwarding questions
 - [honeypot.md](./honeypot.md): lesson 4. Honeypots, honey/canary tokens, Docker security, Cowrie setup on companyrouter + attack results
+- [lesson-5-backups.md](./lesson-5-backups.md): lesson 5. Backup rules, full vs incremental, sync ≠ backup, BorgBackup web → database (restore, automation, retention)
 
 ## Detailed write-ups
 

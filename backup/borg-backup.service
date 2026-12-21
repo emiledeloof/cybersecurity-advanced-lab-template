@@ -1,0 +1,9 @@
+[Unit]
+Description=Borg backup of important-files to database
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=csa
+ExecStart=/usr/local/bin/borg-backup.sh
