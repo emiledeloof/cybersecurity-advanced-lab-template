@@ -17,14 +17,19 @@ and a critical security review are in
 
 ## Set up from scratch (reproduce)
 
+**On the host**, from the repo root: generate the keypair (once)
 ```bash
-# on the host: generate the keypair (once)
 ssh-keygen -t ed25519 -f ~/.ssh/csa_ed25519          # update csa_ed25519.pub here if regenerated
 cat ssh/ssh_config.snippet >> ~/.ssh/config
+```
 
-# on each machine (e.g. copied via scp, or pasted): as root
+**On each machine**, as root (scripts copied via scp, or pasted):
+```bash
 sh 01-provision-csa.sh        # create csa + install key
-# verify `ssh csa-<host>` works, THEN:
+```
+
+Verify from the host that `ssh csa-<host>` works, **then** on each machine:
+```bash
 sh 02-harden-sshd.sh          # disable password auth
 ```
 

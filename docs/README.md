@@ -7,12 +7,12 @@ read from the templates.
 ## Quick answers (start here)
 
 Every theory + lab question per lesson, answered briefly, with links to the details below.
-Every page ends with a **How to test** section: copy-paste commands to verify the work.
+Every page ends with a **How to test** section (linked at the top): copy-paste commands to verify the work, one block per machine.
 
 - [lesson-1-answers.md](./lesson-1-answers.md): Swiss cheese, DNS, tcpdump/Wireshark, capture-lab1.pcap, network questions, zone transfer
 - [lesson-2-answers.md](./lesson-2-answers.md): firewalls, DMZ, nmap states, systemd, proxies, red-team attacks, segmentation
 - [lesson-3-answers.md](./lesson-3-answers.md): SSH keys/config, bastion, `-L`/`-R`, SOCKS, port forwarding questions
-- [honeypot.md](./honeypot.md): lesson 4. Honeypots, honey/canary tokens, Docker security, Cowrie setup on companyrouter + attack results
+- [lesson-4-honeypots.md](./lesson-4-honeypots.md): lesson 4. Honeypots, honey/canary tokens, Docker security, Cowrie setup on companyrouter + attack results
 - [lesson-5-backups.md](./lesson-5-backups.md): lesson 5. Backup rules, full vs incremental, sync ≠ backup, BorgBackup web → database (restore, automation, retention)
 - [lesson-6-https.md](./lesson-6-https.md): lesson 6. Own CA on isprouter, HTTPS on web (redirect, SAN, services vhost), TLS 1.2 vs 1.3 decryption in Wireshark
 - [lesson-7-siem-ids.md](./lesson-7-siem-ids.md): lesson 7. SIEM/SOC/compliance, Wazuh 5 server + agents, FIM, command hunting (auditd), Windows+Sysmon, Suricata IDS on companyrouter → Wazuh

@@ -1,5 +1,7 @@
 # Lesson 9: OpenVPN with Easy-RSA
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 9 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-9/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-9/lab/). Done on 2026-12-26: server **companyrouter**, client **remote-employee**, MitM check from **red**. Files: [`openvpn/`](../openvpn/).
 
 **Theory:** [IPsec downsides](#t1-downsides-of-ipsec) · [CA](#t2-what-is-a-ca) · [chamilo, no warning](#t3-why-no-warning-on-httpschamilohogentbe) · [OpenVPN goal](#t4-goal-of-openvpn) · [How it works](#t5-how-openvpn-works) · [PKI](#t6-pki) · [IPsec vs OpenVPN](#t7-ipsec-vs-openvpn) · [WireGuard](#t8-wireguard)
@@ -155,25 +157,43 @@ sudo openvpn --cd /etc/openvpn/client --config client.conf       # asks: vpnuser
 ---
 
 ## How to test
+**1. On companyrouter** (`ssh csa-companyrouter`)
 ```bash
-# companyrouter
 systemctl is-active openvpn-server@server          # active
 sudo ss -ulnp | grep 1194                           # 192.168.62.253:1194
 sudo semodule -l | grep openvpn_pam_chkpwd; getenforce   # module present, Enforcing
 sudo openssl verify -CAfile /home/csa/pki/ca.crt /home/csa/pki/issued/{server,client}.crt   # OK OK
+```
 
-# remote-employee (asks vpnuser / Vpn-Lab-2026!; or add --auth-user-pass /etc/openvpn/client/creds)
+**2. On remote-employee** (`ssh csa-remote-employee`). Terminal 1, asks `vpnuser` / `Vpn-Lab-2026!` (or add `--auth-user-pass /etc/openvpn/client/creds`):
+```bash
 sudo openvpn --cd /etc/openvpn/client --config client.conf     # wait for "Initialization Sequence Completed"
+```
+
+Terminal 2:
+```bash
 ip -4 addr show tun0; ip route | grep tun0                     # 10.8.0.2, 172.30.0.0/16 via 10.8.0.1
 ping -c3 172.30.0.10
 curl -sk --resolve www.cybersec.internal:443:172.30.0.10 https://www.cybersec.internal/ -o /dev/null -w "%{http_code}\n"   # 200
+```
 
-# wrong password is refused
+**3. On remote-employee:** wrong password is refused (first stop the client in terminal 1 with Ctrl+C)
+```bash
 printf "vpnuser\nwrong\n" | sudo tee /tmp/bad >/dev/null
 sudo openvpn --cd /etc/openvpn/client --config client.conf --auth-user-pass /tmp/bad   # AUTH_FAILED
+```
 
-# red: only OpenVPN visible
-sudo ettercap -Tq -i eth1 -M arp:remote /192.168.62.42// /192.168.62.253//    # terminal 1
-sudo tcpdump -ni eth1 host 172.10.10.123                                       # terminal 2: only UDP .1194
-# host: tshark -r openvpn/captures/openvpn.pcap -d udp.port==1194,openvpn
+**4. On red** (`ssh csa-red`): only OpenVPN visible. Restart the client on remote-employee and ping web while both run. Terminal 1:
+```bash
+sudo ettercap -Tq -i eth1 -M arp:remote /192.168.62.42// /192.168.62.253//
+```
+
+Terminal 2:
+```bash
+sudo tcpdump -ni eth1 host 172.10.10.123   # only UDP .1194
+```
+
+**5. On the host**, from the repo root: the saved capture
+```bash
+tshark -r openvpn/captures/openvpn.pcap -d udp.port==1194,openvpn
 ```

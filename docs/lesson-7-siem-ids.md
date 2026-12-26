@@ -1,5 +1,7 @@
 # Lesson 7: SIEM (Wazuh) and IDS (Suricata)
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 7 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-7/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-7/lab/). Done on 2026-12-26: Wazuh **5.0.0** server on new VM **wazuh** (172.30.0.20), agents on **web** and **companyrouter**, Suricata 7 on **companyrouter**. Files: [`wazuh/`](../wazuh/), [`suricata/`](../suricata/), [`windows-client/`](../windows-client/).
 
 **Theory:** [SIEM](#t1-what-is-a-siem) · [SOC](#t2-what-is-a-soc) · [Compliance](#t3-compliance) · [Wazuh features](#t4-wazuh-features) · [FIM](#t5-fim) · [Sysmon](#t6-sysmon) · [IDS vs IPS](#t7-ids-vs-ips) · [Firewall vs IDS/IPS](#t8-firewall-vs-idsips) · [Suricata rules](#t9-basic-suricata-rules) · [IDS placement](#t10-where-to-place-a-physical-idsips) · [Security Onion](#t11-security-onion)
@@ -123,15 +125,27 @@ New VM: its own Vagrantfile, [`wazuh/Vagrantfile`](../wazuh/Vagrantfile), used o
 
 ### L2. Linux agents
 On **web** and **companyrouter** (AlmaLinux):
+
+**On wazuh:** token (valid 7 days, 5 uses)
 ```bash
-# on wazuh: token (valid 7 days, 5 uses)
 sudo /var/wazuh-manager/bin/wazuh-manager-authd --create-enrollment-token --address 172.30.0.20 --ttl 7d --max-uses 5
-# on the agent: repo + install
+```
+
+**On web and on companyrouter:** repo + install (on companyrouter use `WAZUH_AGENT_NAME=companyrouter`)
+```bash
 printf '[wazuh]\ngpgcheck=1\ngpgkey=https://packages.wazuh.com/key/GPG-KEY-WAZUH\nenabled=1\nname=Wazuh\nbaseurl=https://packages.wazuh.com/production/5.x/yum/\n' | sudo tee /etc/yum.repos.d/wazuh.repo
 sudo WAZUH_ENROLLMENT_TOKEN='<token>' WAZUH_AGENT_NAME=web dnf -y install wazuh-agent
 sudo systemctl enable --now wazuh-agent
-sudo ./configure-linux-agent.sh            # web    (FIM + auditd)
-sudo ./configure-linux-agent.sh --suricata # companyrouter (+ eve.json)
+```
+
+**On web:** FIM + auditd
+```bash
+sudo ./configure-linux-agent.sh
+```
+
+**On companyrouter:** the same + eve.json
+```bash
+sudo ./configure-linux-agent.sh --suricata
 ```
 [`wazuh/configure-linux-agent.sh`](../wazuh/configure-linux-agent.sh) adds a lab `<ossec_config>` block (FIM on `/home/csa`) and auditd `execve` rules.
 Alpine hosts (isprouter, dns, database, employee) are skipped: Wazuh doesn't support Alpine (allowed by the lab).
@@ -253,40 +267,69 @@ Watch it live: `sudo tail -f /var/log/suricata/fast.log`. The hydra burst is cle
 ---
 
 ## How to test
+Run everything on the host, except the tunnel bypass (on red).
+
+**Wazuh server**
 ```bash
-# --- wazuh server
 ssh csa-wazuh 'systemctl is-active wazuh-manager wazuh-indexer wazuh-dashboard'      # active x3
 ssh csa-wazuh 'sudo ./wazuh-api.sh "/agents?select=name,ip,status"'                 # web + companyrouter active
 ssh -N -L 8443:172.30.0.20:443 csa-companyrouter &   # browser: https://localhost:8443, admin / see /root/wazuh-passwords.txt
+```
 
-# --- FIM (web), then ~30 s later on wazuh
+**FIM:** change a file on web
+```bash
 ssh csa-web 'echo test > ~/fim-test.txt; echo more >> ~/fim-test.txt; rm ~/fim-test.txt'
-ssh csa-wazuh "sudo ./wazuh-search.sh 'file.path:*fim-test*' findings"              # created / modified / deleted
+```
 
-# --- threat hunting: commands
+About 30 s later:
+```bash
+ssh csa-wazuh "sudo ./wazuh-search.sh 'file.path:*fim-test*' findings"              # created / modified / deleted
+```
+
+**Threat hunting: commands**
+```bash
 ssh csa-web 'curl -s -o /dev/null http://example.com/hunt-me; sudo id'
 ssh csa-wazuh "sudo ./wazuh-search.sh 'wazuh.agent.name:web AND rule.name:audit-wazuh-c' events 5"   # [csa as csa] curl ... / [csa as root] id
+```
 
-# --- Suricata (companyrouter)
+**Suricata.** Terminal 1 (leave open):
+```bash
 ssh csa-companyrouter 'systemctl is-active suricata; sudo suricata -T -c /etc/suricata/suricata.yaml 2>&1 | tail -1'
-ssh csa-companyrouter 'sudo tail -f /var/log/suricata/fast.log'                     # leave open
+ssh csa-companyrouter 'sudo tail -f /var/log/suricata/fast.log'
+```
+
+Terminal 2: temporarily let red reach the database, then attack
+```bash
 ssh csa-companyrouter 'sudo nft insert rule inet segmentation forward ip saddr 192.168.62.66 ip daddr 172.30.0.15 accept comment \"TEMP\"'
 ssh csa-red 'ping -c3 172.30.0.15; hydra -l toor -P /tmp/wl.txt -t 4 -I mysql://172.30.0.15;
   curl -s -X POST -d "{\"cmd\":\"id\"}" http://172.30.0.10/exec; dig www.cybersec.internal @172.30.0.4'
 #   -> LAB ICMP / LAB MySQL / LAB brute force / LAB command injection / LAB DNS
-ssh csa-companyrouter 'sudo nft -a list chain inet segmentation forward | grep TEMP'  # then: sudo nft delete rule inet segmentation forward handle <N>
-ssh csa-wazuh "sudo ./wazuh-search.sh 'wazuh.integration.name:suricata' findings"  # same alerts in Wazuh
+```
 
-# --- tunnel bypass (firewall on): from red
+Clean up: find the handle of the TEMP rule, then delete it with `sudo nft delete rule inet segmentation forward handle <N>` on companyrouter
+```bash
+ssh csa-companyrouter 'sudo nft -a list chain inet segmentation forward | grep TEMP'
+```
+
+The same alerts in Wazuh:
+```bash
+ssh csa-wazuh "sudo ./wazuh-search.sh 'wazuh.integration.name:suricata' findings"  # same alerts in Wazuh
+```
+
+**Tunnel bypass, on red** (`ssh csa-red`), firewall on and TEMP rule removed:
+```bash
 ssh -p 2222 -f -N -L 13306:172.30.0.15:3306 csa@192.168.62.253   # needs a key of red in csa's authorized_keys
 hydra -l toor -P /tmp/wl.txt -s 13306 -I mysql://127.0.0.1         # fast.log: LAB MySQL ... 172.30.255.254 -> 172.30.0.15
+```
 
-# --- Windows client (from the laptop)
+**Windows client**, on the host:
+```bash
 VBoxManage guestcontrol windows-client run --username vagrant --password vagrant \
   --exe 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -- powershell.exe -NoProfile -Command \
   "Get-Service Sysmon64,WazuhSvc; Get-LocalUser; whoami; ipconfig"
 ssh csa-wazuh "sudo ./wazuh-search.sh 'wazuh.agent.name:win11 AND event.code:1 AND process.name:(whoami.exe OR ipconfig.exe)' events 5"   # Sysmon process create
 ssh csa-wazuh "sudo ./wazuh-search.sh 'wazuh.agent.name:win11 AND event.code:4104 AND Get-LocalUser' events 3"                         # PowerShell script block
-#  On the VM itself: Event Viewer > Applications and Services > Microsoft > Windows > Sysmon/Operational (ID 1), PowerShell/Operational (ID 4104)
 ```
+On the VM itself: Event Viewer > Applications and Services > Microsoft > Windows > Sysmon/Operational (ID 1), PowerShell/Operational (ID 4104).
+
 `/tmp/wl.txt` on red is a 12-word list that contains the real password `toor:summer` (see [lesson 2](lesson-2-answers.md)). Recreate it with `printf '123456\npassword\nsummer\n' > /tmp/wl.txt`.

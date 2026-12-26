@@ -1,5 +1,7 @@
 # Lesson 4: Honeypots (Cowrie on companyrouter)
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 4 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-4/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-4/lab/). Lab results tested from red on 2026-12-21.
 
 **Theory:** [Honeypot](#t1-what-is-a-honeypot) · [Types](#t2-types-of-honeypots) · [Honey/canary tokens](#t3-honeytokens--canarytokens) · [Docker security](#t4-docker-from-a-security-standpoint)
@@ -161,6 +163,7 @@ From [awesome-honeypots](https://github.com/paralax/awesome-honeypots):
   With HTTPS, sniffing no longer works and you'd log on the server or reverse proxy.
 
 ## How to test
+All commands run on the host.
 ```bash
 # companyrouter: real sshd on 2222, cowrie (twistd) on 22
 ssh csa-companyrouter 'sudo ss -tlnp | grep -E ":22 |:2222 "'

@@ -1,5 +1,7 @@
 # Network segmentation: companyrouter as a firewall
 
+**[→ How to test](#4-verification-requirements-met)**
+
 This documents **why** and **how** I turned companyrouter into a network-based
 firewall so that an attacker on the fake internet (red) can no longer touch the
 internal company machines, while the website stays reachable and the internal

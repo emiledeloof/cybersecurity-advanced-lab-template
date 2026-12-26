@@ -1,5 +1,7 @@
 # Lesson 3: answers
 
+**[→ How to test](#how-to-test)**
+
 Short answers to every question of [lesson 3 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-3/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-3/lab/). Full write-up: [ssh-access-and-tunneling.md](./ssh-access-and-tunneling.md).
 
 **Theory:** [SSH essentials](#t1-essential-elements-to-configure-ssh) · [Bastion](#t2-jump--bastion-host) · [-L vs -R](#t3-local-vs-remote-port-forwarding) · [SOCKS](#t4-socks)
@@ -83,6 +85,7 @@ The `-R` demo (red reaches the blocked database through companyrouter:3306): [§
 | `-J`: log in to web without routes | `ssh -J csa@192.168.62.253 csa@172.30.0.10` (= what `ProxyJump` does) |
 
 ## How to test
+All commands run on the host.
 ```bash
 # every host reachable by name, key-only, through the jump host (those that are running)
 for h in companyrouter isprouter homerouter dns web database employee remote-employee red wazuh; do

@@ -1,5 +1,7 @@
 # Lesson 5: Backups with BorgBackup
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 5 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-5/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-5/lab/). Lab done on 2026-12-21: **web** (AlmaLinux, client) backs up to **database** (Alpine, 172.30.0.15, repository) as user `csa`. Files: [`backup/`](../backup/).
 
 **Theory:** [Backup rules](#t1-backup-rules) · [Full vs incremental](#t2-full-vs-incremental) · [Sync ≠ backup](#t3-sync-is-not-backup) · [Trusting one cloud](#t4-why-not-trust-one-cloud-provider)
@@ -184,8 +186,8 @@ cd ~ && borg extract --list --strip-components 2 ::first home/csa/important-file
 - Backups are on one machine in the same LAN, so this is not 3-2-1 (no off-site or offline copy).
 
 ## How to test
+All commands run on **web** (`ssh csa-web`), in the same shell:
 ```bash
-ssh csa-web
 export BORG_REPO=ssh://csa@172.30.0.15/~/backups BORG_PASSCOMMAND="cat $HOME/.borg-passphrase"
 systemctl list-timers borg-backup.timer        # next run within 5 min
 borg list --last 3                             # auto-<timestamp> archives (+ first, second)
@@ -195,6 +197,7 @@ borg check && echo OK                          # repository consistent
 rm -rf /tmp/restore && mkdir /tmp/restore && cd /tmp/restore
 borg extract ::$(borg list --last 1 --short) && diff -r home/csa/important-files ~/important-files && echo identical
 
-# key backup works (repo key in the git repo: backup/borg-key.txt, passphrase backup/borg-passphrase)
+# log of the last backup run
 journalctl -u borg-backup.service -n 5 --no-pager
 ```
+The key backup is in the git repo: `backup/borg-key.txt`, passphrase `backup/borg-passphrase`.

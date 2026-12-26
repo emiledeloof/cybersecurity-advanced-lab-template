@@ -1,5 +1,7 @@
 # red: the attacker machine
 
+**[→ How to test](#4-verification)**
+
 `red` is the attacker VM of the lab. It is a headless Debian 13 machine attached to the **fake internet** (the host-only network `vboxnet7`, 192.168.62.0/24). From there it can reach the internet through `isprouter`, and every other lab VM through the routers.
 
 | Property        | Value                                                  |

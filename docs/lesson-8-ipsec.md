@@ -1,5 +1,7 @@
 # Lesson 8: IPsec site-to-site tunnel (manual keys)
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 8 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-8/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-8/lab/). Done on 2026-12-26. Files: [`ipsec/`](../ipsec/).
 
 **Theory:** [Goal](#t1-goal-of-ipsec) · [SP/SA](#t2-how-it-works-sp-and-sa) · [Modes](#t3-transport-vs-tunnel-mode) · [AH](#t4-ah) · [ESP](#t5-esp) · [IKE](#t6-ike)
@@ -63,9 +65,14 @@ remote-employee 172.10.10.123 ── homerouter ══ fake internet 192.168.62.
 - Routing on homerouter: `net.ipv4.ip_forward = 1` (already set).
 - remote-employee: default gateway 172.10.10.254, DNS 192.168.62.254, internet OK.
 - **Direct routes between the routers** (not via isprouter), persistent with NetworkManager:
+
+  On homerouter:
   ```bash
-  homerouter:    nmcli con mod "System eth1" +ipv4.routes "172.30.0.0/16 192.168.62.253"
-  companyrouter: nmcli con mod "System eth1" +ipv4.routes "172.10.10.0/24 192.168.62.42"
+  nmcli con mod "System eth1" +ipv4.routes "172.30.0.0/16 192.168.62.253"
+  ```
+  On companyrouter:
+  ```bash
+  nmcli con mod "System eth1" +ipv4.routes "172.10.10.0/24 192.168.62.42"
   ```
   `tracepath 172.30.0.10` from remote-employee: 172.10.10.254 → **192.168.62.253** → web.
 
@@ -131,24 +138,47 @@ The fix: **IKEv2** (strongSwan/libreswan) with certificates and AES-GCM.
 ---
 
 ## How to test
+**1. On homerouter and on companyrouter** (`ssh csa-homerouter`, `ssh csa-companyrouter`): tunnel is up. After a reboot, first run `sudo ./ipsec-tunnel.sh <homerouter|companyrouter> both`.
 ```bash
-# 1. tunnel is up (on homerouter / companyrouter); after a reboot first: sudo ./ipsec-tunnel.sh <role> both
 sudo ip xfrm state | grep -E "^src|spi"        # 2 SAs: 0x7 and 0x8
 sudo ip xfrm policy | grep dir                 # out + fwd + in
+```
 
-# 2. from remote-employee: works through the firewall
+**2. On remote-employee** (`ssh csa-remote-employee`): works through the firewall
+```bash
 ping -c3 172.30.0.10
 curl -sk -o /dev/null -w "%{http_code}\n" --resolve www.cybersec.internal:443:172.30.0.10 https://www.cybersec.internal/   # 200
+```
 
-# 3. on red: only ESP visible (run ettercap + tcpdump together, then ping from remote-employee)
-sudo ettercap -Tq -i eth1 -M arp:remote /192.168.62.42// /192.168.62.253//   # terminal 1
-sudo tcpdump -ni eth1 'host 172.10.10.123 or esp'                             # terminal 2: only "ESP(spi=0x00000007/8)"
+**3. On red** (`ssh csa-red`): only ESP visible. Run both, then ping from remote-employee. Terminal 1:
+```bash
+sudo ettercap -Tq -i eth1 -M arp:remote /192.168.62.42// /192.168.62.253//
+```
 
-# 4. firewall blocks plaintext: tunnel off -> ping fails
-sudo ./ipsec-tunnel.sh homerouter off; sudo ./ipsec-tunnel.sh companyrouter off   # then ping from remote-employee: 100% loss
-# (turn it back on with "both")
+Terminal 2:
+```bash
+sudo tcpdump -ni eth1 'host 172.10.10.123 or esp'   # only "ESP(spi=0x00000007/8)"
+```
 
-# 5. decryption on the host (in ipsec/)
+**4. Firewall blocks plaintext:** turn the tunnel off on both routers. On homerouter:
+```bash
+sudo ./ipsec-tunnel.sh homerouter off
+```
+
+On companyrouter:
+```bash
+sudo ./ipsec-tunnel.sh companyrouter off
+```
+
+On remote-employee:
+```bash
+ping -c3 172.30.0.10   # 100% loss
+```
+Then turn the tunnel back on: same commands on both routers, with `both` instead of `off`.
+
+**5. On the host**, from the repo root: decryption
+```bash
+cd ipsec
 d=$(mktemp -d); cp esp_sa $d/
 WIRESHARK_CONFIG_DIR=$d tshark -r captures/ipsec-both.pcap -o esp.enable_encryption_decode:TRUE -Y "icmp || http"
 ```

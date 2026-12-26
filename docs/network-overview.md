@@ -1,5 +1,7 @@
 # Lab network overview
 
+**[→ How to test](#12-useful-commands-for-re-checking-this)**
+
 My own notes on the lab environment as it **actually** behaves. Everything below was checked from the machines on 2026-11-26, not just read from the template. The DNS zone-transfer investigation is in [dns-zone-transfer.md](./dns-zone-transfer.md). The attacker VM is described in [../red/README.md](../red/README.md).
 
 ---
@@ -214,15 +216,19 @@ Routing also needs **IP forwarding** on all three routers: `net.ipv4.ip_forward 
 
 **Making a static route persistent, per OS:**
 
-```bash
-# Alpine / Debian (ifupdown): add to the iface stanza in /etc/network/interfaces
+Alpine / Debian (ifupdown): add to the iface stanza in `/etc/network/interfaces`
+```
     up ip route add 172.30.0.0/16 via 192.168.62.253
+```
 
-# AlmaLinux (NetworkManager)
+AlmaLinux (NetworkManager):
+```bash
 nmcli connection modify "System eth1" +ipv4.routes "172.30.0.0/16 192.168.62.253"
 nmcli connection up "System eth1"
+```
 
-# Temporary only (gone after a reboot):
+Temporary only (gone after a reboot):
+```bash
 ip route add 172.30.0.0/16 via 192.168.62.253
 ```
 
@@ -294,21 +300,28 @@ After this, the lab's own check (`sudo ansible-playbook --inventory inventory.ym
 
 ## 12. Useful commands for re-checking this
 
+**On red:** check that every lab address answers, then the open ports of the company LAN as seen from the "internet"
 ```bash
-# from red, check that every lab address answers
 for ip in 192.168.62.254 192.168.62.253 192.168.62.42 172.30.255.254 172.30.0.4 \
           172.30.0.10 172.30.0.15 172.30.0.123 172.10.10.254 172.10.10.123; do
   printf "%-15s " $ip; ping -c1 -W2 $ip >/dev/null && echo ok || echo FAIL
 done
 
-# open ports of the company LAN as seen from the "internet"
 nmap -Pn -sT 172.30.0.0/24 --top-ports 1000
+```
 
-# per machine (Alpine uses busybox: no `ip -br`, use `ip a` / `netstat -tulpn`)
+**On any machine** (Alpine uses busybox: no `ip -br`, use `ip a` / `netstat -tulpn`):
+```bash
 ip a; ip r; cat /etc/resolv.conf; cat /proc/sys/net/ipv4/ip_forward
-sudo ss -tulpn                       # AlmaLinux / Debian
-nmcli -g ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.routes c show "System eth1"   # AlmaLinux
+```
 
-# lab health check (on isprouter)
+**AlmaLinux / Debian only** (`nmcli`: AlmaLinux only):
+```bash
+sudo ss -tulpn
+nmcli -g ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns,ipv4.routes c show "System eth1"   # AlmaLinux
+```
+
+**On isprouter:** lab health check
+```bash
 cd ~/ansible && sudo ansible-playbook --inventory inventory.yml check.yml
 ```

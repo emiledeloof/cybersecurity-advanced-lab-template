@@ -1,5 +1,7 @@
 # SSH access, bastion and port forwarding
 
+**[→ How to test](lesson-3-answers.md#how-to-test)**
+
 How I reach every machine over SSH from the host, with the segmentation firewall
 on, and how I tunnel to internal services. Toolkit (keys, scripts, config
 snippet): [`../ssh/`](../ssh/).

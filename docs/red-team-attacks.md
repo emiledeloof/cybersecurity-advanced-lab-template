@@ -1,5 +1,7 @@
 # Red-team attacks from the `red` machine
 
+**[→ How to test](lesson-2-answers.md#how-to-test)**
+
 All of this was run from **red** (192.168.62.66) on the fake internet, before the
 network-segmentation firewall was built (see
 [network-segmentation-firewall.md](./network-segmentation-firewall.md)). Lesson-1

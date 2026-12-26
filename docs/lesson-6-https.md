@@ -1,5 +1,7 @@
 # Lesson 6: HTTPS, own CA, decrypting TLS
 
+**[→ How to test](#how-to-test)**
+
 Answers to [lesson 6 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-6/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-6/lab/). Done on 2026-12-26. Scripts and captures: [`https/`](../https/).
 
 **Theory:** [Expired cert](#t1-accept-an-invalid-certificate-still-encrypted) · [X.509](#t2-x509) · [CSR](#t3-csr) · [SAN](#t4-san) · [Chains](#t5-certificate-chains-and-cross-certification) · [SSL vs TLS](#t6-ssl-vs-tls) · [Let's Encrypt](#t7-lets-encrypt) · [Decrypt TLS 1.2](#t8-decrypting-tls-12) · [Why not 1.3](#t9-why-not-tls-13) · [Company DPI](#t10-can-a-company-decrypt-everything)
@@ -139,23 +141,29 @@ Only `openssl`, no certbot. Scripts: [`https/01…04`](../https/).
 ---
 
 ## How to test
-From the host (`ssh csa-red`, `ssh csa-web`):
+**1. On web** (`ssh csa-web`): certificate chain + SAN
 ```bash
-# 1. certificate chain + SAN (on web)
 openssl verify -CAfile ~/tls/ca.crt ~/tls/www-tls13.crt               # OK
 openssl x509 -in ~/tls/www-tls13.crt -noout -issuer -ext subjectAltName
+```
 
-# 2. from red: redirect, trusted HTTPS, protocol
+**2. On red** (`ssh csa-red`): redirect, trusted HTTPS, protocol
+```bash
 curl -sI http://www.cybersec.internal/ | head -3                       # 301 -> https://
 curl -s -o /dev/null -w "%{http_code}\n" https://www.cybersec.internal/cmd   # 200, no -k needed
 openssl s_client -connect www.cybersec.internal:443 </dev/null 2>/dev/null | grep -E "^New|Verify return"   # TLSv1.3, Verify return code: 0 (ok)
 curl -s https://services.cybersec.internal/ | grep -o "<title>.*</title>"   # Cybersec Internal Services
+```
 
-# 3. untrusted client shows the "browser warning"
+**3. On red:** an untrusted client gets the "browser warning"
+```bash
 mkdir -p /tmp/empty   # trust only an unrelated root, ignore the system store:
 curl https://www.cybersec.internal/ --cacert /etc/ssl/certs/ISRG_Root_X1.pem --capath /tmp/empty   # curl: (60) SSL certificate problem
+```
 
-# 4. decryption (on the host, in https/)
+**4. On the host**, from the repo root: decryption
+```bash
+cd https
 tshark -r captures/tls12.pcap -Y http                                  # only the 301
 tshark -r captures/tls12.pcap -o "uat:rsa_keys:\"$PWD/captures/www-tls12-demo.key\",\"\"" -Y http   # GET/POST visible
 tshark -r captures/tls13-rsa.pcap -o "uat:rsa_keys:\"$PWD/captures/www-tls12-demo.key\",\"\"" -Y http | wc -l   # 0

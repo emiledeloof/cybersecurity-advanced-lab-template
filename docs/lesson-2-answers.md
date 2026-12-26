@@ -1,5 +1,7 @@
 # Lesson 2: answers
 
+**[→ How to test](#how-to-test)**
+
 Short answers to every question of [lesson 2 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-2/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-2/lab/). The "Details" links go to the full write-up.
 
 **Theory:** [Firewall & OSI](#t1-what-does-a-traditional-firewall-do-osi) · [Host vs network FW](#t2-host-based-vs-network-based-firewall) · [Segmentation](#t3-network-segmentation-and-zones) · [DMZ](#t4-dmz-1-vs-2-firewalls) · [nmap](#t5-nmap) · [systemd](#t6-systemd) · [Proxy](#t7-proxies)
@@ -121,6 +123,7 @@ nftables, forward chain with policy **drop**. LAN → anywhere is allowed, WAN �
 The firewall *drops* everything except :80, so nmap gets no answer, which shows as filtered. With `reject` instead of `drop` they'd show as closed. [§7](./network-segmentation-firewall.md#7-open-vs-closed-vs-filtered-final-nmap-exercise)
 
 ## How to test
+All commands run on the host, from the repo root.
 ```bash
 # firewall active and persistent
 ssh csa-companyrouter 'sudo nft list ruleset | grep -c "policy drop"; systemctl is-enabled nftables'   # 1, enabled

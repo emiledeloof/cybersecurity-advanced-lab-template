@@ -1,5 +1,7 @@
 # Lesson 1: answers
 
+**[→ How to test](#how-to-test)**
+
 Short answers to every question of [lesson 1 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-1/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-1/lab/). The "Details" links go to the full write-up.
 
 **Theory:** [Swiss cheese](#t1-swiss-cheese-model) · [Network attacks](#t2-network-attacks-ddos-dns-as-attack-vector) · [DNS](#t3-dns) · [tcpdump](#t4-tcpdump) · [Wireshark](#t5-wireshark-windows)
@@ -106,12 +108,25 @@ Full write-up: [dns-zone-transfer.md](./dns-zone-transfer.md).
 - **Fix:** `allow-transfer { none; };`, or only the secondaries' IPs, or TSIG keys. A zone-level setting overrides the global options one. All 9 configurations tested: [§3](./dns-zone-transfer.md#3-experiments-when-does-bind-allow-or-refuse-the-transfer).
 
 ## How to test
-```bash
-# L2: tcpdump on companyrouter sees traffic from red (run the ping in a 2nd terminal)
-ssh csa-companyrouter 'sudo tcpdump -ni eth1 icmp'          # red: ping -c2 192.168.62.253
-ssh csa-companyrouter 'sudo tcpdump -ni eth2 -w /tmp/t.pcap' # then scp it back and open it in Wireshark
+All commands run on the host.
 
-# L4: zone transfer (vulnerable on purpose)
+**L2: tcpdump on companyrouter sees traffic from red.** Terminal 1 (stop with Ctrl+C):
+```bash
+ssh csa-companyrouter 'sudo tcpdump -ni eth1 icmp'
+```
+
+Terminal 2:
+```bash
+ssh csa-red 'ping -c2 192.168.62.253'
+```
+
+**L2: capture to a file** (stop with Ctrl+C):
+```bash
+ssh csa-companyrouter 'sudo tcpdump -ni eth2 -w /tmp/t.pcap' # then scp it back and open it in Wireshark
+```
+
+**L4: zone transfer** (vulnerable on purpose):
+```bash
 ssh csa-employee 'sudo apk add -q bind-tools; dig axfr cybersec.internal @172.30.0.4'   # full zone
 ssh csa-red 'dig +time=2 axfr cybersec.internal @172.30.0.4' # firewall ON -> "no servers could be reached"
 ```

@@ -1,5 +1,7 @@
 # DNS zone transfer (AXFR): investigation of the company DNS server
 
+**[→ How to test](#2-executing-the-attack-and-checking-whether-a-server-is-vulnerable)**
+
 **Target:** `dns`, 172.30.0.4, BIND 9.18.37 on Alpine 3.18, authoritative for `cybersec.internal`.
 **Attacker:** `red`, 192.168.62.66, on the fake internet (outside the company).
 **Verdict:** **vulnerable.** Anyone who can reach 172.30.0.4:53/tcp can download the whole zone. Thanks to the missing firewall, that includes the entire fake internet.
