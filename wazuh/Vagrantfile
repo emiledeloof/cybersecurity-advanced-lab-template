@@ -1,0 +1,51 @@
+# Lesson 7: Wazuh SIEM server (all-in-one: indexer + manager + dashboard).
+# Own directory + Vagrantfile (course rule); vagrant is only used for the first `vagrant up`.
+WAZUH_IP = "172.30.0.20"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.hostname = "wazuh"
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.network "private_network", ip: WAZUH_IP, netmask: "255.255.0.0",
+    virtualbox__intnet: "internal-company-lan"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "wazuh"
+    vb.memory = 8192
+    vb.cpus = 4
+  end
+
+  # 1. Install Wazuh 5.0 all-in-one (downloads via the Vagrant NAT adapter).
+  config.vm.provision "shell", name: "wazuh-install", inline: <<-SHELL
+    set -e
+    cd /root
+    curl -sO https://packages.wazuh.com/production/5.x/installation-assistant/wazuh-install-5.0.0.sh
+    bash ./wazuh-install-5.0.0.sh -a -id | tee /root/wazuh-install.log | tail -20
+    # Wazuh 5.0: passwords are in credentials.env files (no wazuh-install-files.tar anymore)
+    cat /etc/wazuh-indexer/export/credentials.env /etc/wazuh-manager/export/credentials.env > /root/wazuh-passwords.txt
+    chmod 600 /root/wazuh-passwords.txt
+  SHELL
+
+  # 2. Switch to the lab network: default route via companyrouter, DNS = dns.
+  #    (the NAT link is switched off afterwards: VBoxManage controlvm wazuh setlinkstate1 off)
+  config.vm.provision "shell", name: "lab-network", inline: <<-SHELL
+    set -e
+    NAT_IF=$(ip -o -4 route show default | awk '{print $5}' | head -1)
+    LAB_IF=$(ip -o -4 addr | awk '/#{WAZUH_IP}/{print $2}')
+    cat > /etc/netplan/99-lab.yaml <<EOT
+network:
+  version: 2
+  ethernets:
+    $NAT_IF:
+      dhcp4: true
+      dhcp4-overrides: {use-routes: false, use-dns: false}
+    $LAB_IF:
+      addresses: [#{WAZUH_IP}/16]
+      routes: [{to: default, via: 172.30.255.254}]
+      nameservers: {addresses: [172.30.0.4], search: [cybersec.internal]}
+EOT
+    chmod 600 /etc/netplan/99-lab.yaml
+    netplan apply
+    ip route
+  SHELL
+end

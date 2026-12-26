@@ -8,7 +8,7 @@
 #
 # Goal: an attacker on the fake internet (e.g. red, 192.168.62.66) must NOT be
 # able to interact with the internal company machines, with two exceptions:
-#   1. HTTP to the company web server www.cybersec.internal (172.30.0.10:80)
+#   1. HTTP(S) to the company web server www.cybersec.internal (172.30.0.10:80,443)
 #   2. the company LAN keeps full outbound internet access
 #
 # This is a NETWORK (transit) firewall: it only filters the `forward` hook,
@@ -21,7 +21,8 @@ flush ruleset
 define WAN     = "eth1"         # untrusted: fake internet
 define LAN     = "eth2"         # trusted:   internal company LAN
 define WEB     = 172.30.0.10    # company web server (the only exposed service)
-define WEB_PORT = 80
+define WEB_PORTS = { 80, 443 }   # HTTP (redirects to HTTPS) + HTTPS (lesson 6)
+define HOME_LAN = 172.10.10.0/24   # employee home LAN behind homerouter (lesson 8)
 
 table inet segmentation {
 
@@ -37,8 +38,16 @@ table inet segmentation {
         #     the return traffic is matched by the established rule above)
         iifname $LAN accept
 
-        # 3. UNTRUSTED -> web server, HTTP only (the "DMZ" service we expose)
-        iifname $WAN oifname $LAN ip daddr $WEB tcp dport $WEB_PORT accept
+        # 3. UNTRUSTED -> web server, HTTP + HTTPS only (the "DMZ" service we expose)
+        iifname $WAN oifname $LAN ip daddr $WEB tcp dport $WEB_PORTS accept
+
+        # 3b. Home office (lesson 8): the home LAN may reach the company LAN, but ONLY
+        #     traffic that arrived through the IPsec tunnel (decrypted by the kernel).
+        #     Plaintext packets with a home source address (spoofed or unencrypted) are dropped.
+        iifname $WAN oifname $LAN ip saddr $HOME_LAN meta ipsec exists accept
+
+        # 3c. OpenVPN clients (lesson 9): authenticated (cert + PAM password), arrive on tun0
+        iifname "tun0" oifname $LAN accept
 
         # 4. Everything else from the fake internet into the LAN is logged
         #    (rate-limited) and then dropped by the default policy.

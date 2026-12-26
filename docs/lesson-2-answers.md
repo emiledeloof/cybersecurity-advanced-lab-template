@@ -3,7 +3,7 @@
 Short answers to every question of [lesson 2 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-2/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-2/lab/). The "Details" links go to the full write-up.
 
 **Theory:** [Firewall & OSI](#t1-what-does-a-traditional-firewall-do-osi) · [Host vs network FW](#t2-host-based-vs-network-based-firewall) · [Segmentation](#t3-network-segmentation-and-zones) · [DMZ](#t4-dmz-1-vs-2-firewalls) · [nmap](#t5-nmap) · [systemd](#t6-systemd) · [Proxy](#t7-proxies)
-**Lab:** [red](#l1-red-routes-gateway-internet) · [Red-team attacks](#l2-red-team-attacks) · [Segmentation questions](#l3-segmentation-questions) · [Firewall](#l4-firewall-on-companyrouter) · [Open/closed/filtered](#l5-open-closed-filtered)
+**Lab:** [red](#l1-red-routes-gateway-internet) · [Red-team attacks](#l2-red-team-attacks) · [Segmentation questions](#l3-segmentation-questions) · [Firewall](#l4-firewall-on-companyrouter) · [Open/closed/filtered](#l5-open-closed-filtered) · [How to test](#how-to-test)
 
 ---
 
@@ -119,3 +119,21 @@ nftables, forward chain with policy **drop**. LAN → anywhere is allowed, WAN �
 | 666 | **filtered** (dropped) | **closed** (RST: host up, nothing listens) |
 
 The firewall *drops* everything except :80, so nmap gets no answer, which shows as filtered. With `reject` instead of `drop` they'd show as closed. [§7](./network-segmentation-firewall.md#7-open-vs-closed-vs-filtered-final-nmap-exercise)
+
+## How to test
+```bash
+# firewall active and persistent
+ssh csa-companyrouter 'sudo nft list ruleset | grep -c "policy drop"; systemctl is-enabled nftables'   # 1, enabled
+
+# L5 from red. Since lesson 6, 443 is also open on web
+ssh csa-red 'sudo nmap -Pn -p 22,80,443,666,3306 172.30.0.10 172.30.0.15'
+#   web: 80 open, 443 open, 22/666/3306 filtered    database: all filtered
+
+# turn it off and on again (ports go to open/closed instead of filtered)
+ssh csa-companyrouter 'bash -s' < companyrouter/disable-firewall.sh     # (from the repo root) then re-run nmap: 666 closed, 22 open
+ssh csa-companyrouter 'sudo nft -f /etc/nftables/segmentation.nft'      # back on
+
+# website from outside, internet from inside
+ssh csa-red 'curl -sI http://www.cybersec.internal | head -1'                  # 301 -> https (lesson 6)
+ssh csa-web 'curl -s -o /dev/null -w "%{http_code}\n" https://example.com'     # 200
+```

@@ -12,6 +12,8 @@ vms = [
     "homerouter",
     "remote-employee",
     "red",
+    "wazuh",
+    "windows-client",
 ]
 
 if platform.system() == "Windows":

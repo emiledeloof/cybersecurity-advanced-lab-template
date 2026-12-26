@@ -1,0 +1,68 @@
+# Lesson 7: Windows 11 employee workstation with Sysmon + PowerShell logging + Wazuh agent.
+# Own directory + Vagrantfile (course rule); vagrant is only used for the first `vagrant up`.
+# Afterwards: VBoxManage startvm/controlvm, VBoxManage guestcontrol, or the VirtualBox GUI.
+WIN_IP   = "172.30.0.124"
+WAZUH_IP = "172.30.0.20"
+# Wazuh 5 enrolls with a token: WAZUH_TOKEN=$(ssh csa-wazuh sudo /var/wazuh-manager/bin/wazuh-manager-authd --create-enrollment-token --address 172.30.0.20 2>/dev/null) vagrant up
+WAZUH_TOKEN = ENV.fetch("WAZUH_TOKEN", "")
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "gusztavvargadr/windows-11-25h2-enterprise"
+  config.vm.hostname = "win11"
+  config.vm.communicator = "winrm"
+  config.vm.boot_timeout = 900
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+  config.vm.network "private_network", ip: WIN_IP, netmask: "255.255.0.0",
+    virtualbox__intnet: "internal-company-lan"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "windows-client"
+    vb.memory = 4096
+    vb.cpus = 2
+    vb.gui = false
+  end
+
+  config.vm.provision "shell", name: "lab-setup", inline: <<-PS
+    $ErrorActionPreference = "Stop"
+    $tmp = "C:\\lab"; New-Item -ItemType Directory -Force $tmp | Out-Null
+
+    # 1. Lab network: default route via companyrouter (used once the NAT link is off), DNS = dns
+    $if = (Get-NetIPAddress -IPAddress "#{WIN_IP}").InterfaceIndex
+    New-NetRoute -InterfaceIndex $if -DestinationPrefix "0.0.0.0/0" -NextHop "172.30.255.254" -RouteMetric 500 -ErrorAction SilentlyContinue | Out-Null
+    Set-DnsClientServerAddress -InterfaceIndex $if -ServerAddresses "172.30.0.4"
+    Set-DnsClient -InterfaceIndex $if -ConnectionSpecificSuffix "cybersec.internal"
+
+    # 2. PowerShell logging: script block (event 4104) + module logging (4103)
+    $p = "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell"
+    New-Item -Force "$p\\ScriptBlockLogging" | Out-Null
+    Set-ItemProperty "$p\\ScriptBlockLogging" EnableScriptBlockLogging 1
+    New-Item -Force "$p\\ModuleLogging\\ModuleNames" | Out-Null
+    Set-ItemProperty "$p\\ModuleLogging" EnableModuleLogging 1
+    Set-ItemProperty "$p\\ModuleLogging\\ModuleNames" "*" "*"
+
+    # 3. Sysmon (Sysinternals) with the SwiftOnSecurity config
+    Invoke-WebRequest https://download.sysinternals.com/files/Sysmon.zip -OutFile "$tmp\\Sysmon.zip"
+    Expand-Archive "$tmp\\Sysmon.zip" "$tmp\\Sysmon" -Force
+    Invoke-WebRequest https://raw.githubusercontent.com/SwiftOnSecurity/sysmon-config/master/sysmonconfig-export.xml -OutFile "$tmp\\sysmonconfig.xml"
+    & "$tmp\\Sysmon\\Sysmon64.exe" -accepteula -i "$tmp\\sysmonconfig.xml" | Out-Null
+
+    # 4. Wazuh agent, enrolls with the manager
+    Invoke-WebRequest https://packages.wazuh.com/production/5.x/windows/wazuh-agent-5.0.0.msi -OutFile "$tmp\\wazuh-agent.msi"
+    Start-Process msiexec.exe -Wait -ArgumentList "/i $tmp\\wazuh-agent.msi /q WAZUH_MANAGER=#{WAZUH_IP} WAZUH_ENROLLMENT_TOKEN=#{WAZUH_TOKEN} WAZUH_AGENT_NAME=win11"
+
+    # 5. Send Sysmon + PowerShell event logs to Wazuh
+    $conf = "C:\\Program Files (x86)\\ossec-agent\\ossec.conf"
+    $extra = @"
+  <localfile><location>Microsoft-Windows-Sysmon/Operational</location><log_format>eventchannel</log_format></localfile>
+  <localfile><location>Microsoft-Windows-PowerShell/Operational</location><log_format>eventchannel</log_format></localfile>
+</ossec_config>
+"@
+    $c = Get-Content $conf -Raw
+    if ($c -notmatch "Sysmon/Operational") {
+      $i = $c.LastIndexOf("</ossec_config>")
+      Set-Content $conf ($c.Substring(0, $i) + $extra) -Encoding ASCII
+    }
+    Start-Service WazuhSvc
+    Get-Service WazuhSvc, Sysmon64 | Format-Table Name, Status
+  PS
+end

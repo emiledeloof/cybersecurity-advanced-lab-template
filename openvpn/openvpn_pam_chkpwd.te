@@ -1,0 +1,14 @@
+# Lesson 9: OpenVPN's auth-pam plugin runs in openvpn_t, so pam_unix can't read /etc/shadow
+# itself and calls the helper unix_chkpwd (domain chkpwd_t). On this box /etc/shadow is mode 000,
+# so the helper needs dac_override, which the default policy doesn't grant -> AUTH_FAILED.
+# Build + install:
+#   checkmodule -M -m -o openvpn_pam_chkpwd.mod openvpn_pam_chkpwd.te
+#   semodule_package -o openvpn_pam_chkpwd.pp -m openvpn_pam_chkpwd.mod && semodule -i openvpn_pam_chkpwd.pp
+module openvpn_pam_chkpwd 1.0;
+
+require {
+    type chkpwd_t;
+    class capability dac_override;
+}
+
+allow chkpwd_t self:capability dac_override;

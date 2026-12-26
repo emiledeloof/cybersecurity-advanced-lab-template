@@ -3,7 +3,7 @@
 Short answers to every question of [lesson 3 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-3/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-3/lab/). Full write-up: [ssh-access-and-tunneling.md](./ssh-access-and-tunneling.md).
 
 **Theory:** [SSH essentials](#t1-essential-elements-to-configure-ssh) · [Bastion](#t2-jump--bastion-host) · [-L vs -R](#t3-local-vs-remote-port-forwarding) · [SOCKS](#t4-socks)
-**Lab:** [Client config](#l1-ssh-client-config) · [Port forwarding questions](#l2-port-forwarding-questions) · [Expectations checklist](#l3-expectations-checklist)
+**Lab:** [Client config](#l1-ssh-client-config) · [Port forwarding questions](#l2-port-forwarding-questions) · [Expectations checklist](#l3-expectations-checklist) · [How to test](#how-to-test)
 
 ---
 
@@ -81,3 +81,18 @@ The `-R` demo (red reaches the blocked database through companyrouter:3306): [§
 | Example 3: both at once | `ssh -N -L 8080:172.30.0.10:80 -L 13306:172.30.0.15:3306 csa-companyrouter` |
 | `-L` vs `-R` | see [T3](#t3-local-vs-remote-port-forwarding) |
 | `-J`: log in to web without routes | `ssh -J csa@192.168.62.253 csa@172.30.0.10` (= what `ProxyJump` does) |
+
+## How to test
+```bash
+# every host reachable by name, key-only, through the jump host (those that are running)
+for h in companyrouter isprouter homerouter dns web database employee remote-employee red wazuh; do
+  printf "%s: " $h; ssh -o ConnectTimeout=8 csa-$h hostname 2>/dev/null || echo FAIL; done
+
+# password login is refused
+ssh -o PubkeyAuthentication=no -p 2222 csa@192.168.62.253     # Permission denied (publickey,...)
+
+# local forward: web:80 on the laptop
+ssh -N -L 8080:172.30.0.10:80 csa-companyrouter &  curl -I http://localhost:8080   # 301
+# SOCKS proxy: browser/curl through the company LAN
+ssh -N -D 1080 csa-companyrouter &  curl -k --socks5-hostname localhost:1080 https://172.30.0.10 -o /dev/null -w "%{http_code}\n"
+```

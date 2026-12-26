@@ -35,6 +35,10 @@ Host csa-database
 Host csa-employee
     HostName 172.30.0.123
     ProxyJump csa-companyrouter
+Host csa-wazuh
+    HostName 172.30.0.20
+    ProxyJump csa-companyrouter
+
 
 # --- Employee home LAN (172.10.10.0/24): jump via homerouter ---
 Host csa-remote-employee

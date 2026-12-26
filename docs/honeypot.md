@@ -3,7 +3,7 @@
 Answers to [lesson 4 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-4/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-4/lab/). Lab results tested from red on 2026-12-21.
 
 **Theory:** [Honeypot](#t1-what-is-a-honeypot) · [Types](#t2-types-of-honeypots) · [Honey/canary tokens](#t3-honeytokens--canarytokens) · [Docker security](#t4-docker-from-a-security-standpoint)
-**Lab:** [Why the router?](#l1-why-companyrouter) · [sshd → 2222](#l2-move-sshd-to-port-2222) · [Install cowrie](#l3-install-and-run-cowrie-on-port-22) · [Verify 2222](#l4-real-ssh-still-works-on-2222) · [Attack results](#l5-attacking-the-honeypot) · [Docker as a service](#l6-docker-as-a-service) · [Docker socket](#l7-docker-deepdive-dockersock) · [Other honeypots](#l8-other-honeypots)
+**Lab:** [Why the router?](#l1-why-companyrouter) · [sshd → 2222](#l2-move-sshd-to-port-2222) · [Install cowrie](#l3-install-and-run-cowrie-on-port-22) · [Verify 2222](#l4-real-ssh-still-works-on-2222) · [Attack results](#l5-attacking-the-honeypot) · [Docker as a service](#l6-docker-as-a-service) · [Docker socket](#l7-docker-deepdive-dockersock) · [Other honeypots](#l8-other-honeypots) · [How to test](#how-to-test)
 
 ---
 
@@ -159,3 +159,17 @@ From [awesome-honeypots](https://github.com/paralax/awesome-honeypots):
   - Apache's access log does **not** contain them (no POST bodies); you'd need `mod_dumpio` or ModSecurity's audit log
 
   With HTTPS, sniffing no longer works and you'd log on the server or reverse proxy.
+
+## How to test
+```bash
+# companyrouter: real sshd on 2222, cowrie (twistd) on 22
+ssh csa-companyrouter 'sudo ss -tlnp | grep -E ":22 |:2222 "'
+# after a reboot cowrie is down: ssh csa-companyrouter 'cd ~/honeypot && source cowrie-env/bin/activate && cowrie start'
+
+# attack from red (sshpass is installed there)
+ssh csa-red 'sshpass -p toor ssh -o StrictHostKeyChecking=no root@192.168.62.253 "whoami; uname -a"'   # root, fake Debian kernel
+ssh csa-red 'sshpass -p root ssh -o StrictHostKeyChecking=no root@192.168.62.253 true'                 # Permission denied
+
+# logged with source IP + credentials + commands
+ssh csa-companyrouter 'tail -5 ~/honeypot/var/log/cowrie/cowrie.log; grep -c login.success ~/honeypot/var/log/cowrie/cowrie.json'
+```

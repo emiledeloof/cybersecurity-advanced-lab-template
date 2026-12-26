@@ -3,7 +3,7 @@
 Answers to [lesson 5 theory](https://hogenttin.github.io/cybersecurity-advanced/lesson-5/theory/) and [lab](https://hogenttin.github.io/cybersecurity-advanced/lesson-5/lab/). Lab done on 2026-12-21: **web** (AlmaLinux, client) backs up to **database** (Alpine, 172.30.0.15, repository) as user `csa`. Files: [`backup/`](../backup/).
 
 **Theory:** [Backup rules](#t1-backup-rules) · [Full vs incremental](#t2-full-vs-incremental) · [Sync ≠ backup](#t3-sync-is-not-backup) · [Trusting one cloud](#t4-why-not-trust-one-cloud-provider)
-**Lab:** [1 Files](#1-files-on-web) · [2–3 Install](#2-3-backup-folder-and-installing-borg) · [4 Init + SSH key](#4-ssh-key--repository-init) · [5 Key export](#5-export-the-key) · [6–8 Backups & sizes](#6-8-backups-first-and-second-sizes-chunks) · [9 Check](#9-integrity-check) · [10–11 Restore](#10-11-delete-and-restore) · [12 Automation](#12-automation-retention-compact) · [Brain teasers](#brain-teasers)
+**Lab:** [1 Files](#1-files-on-web) · [2–3 Install](#2-3-backup-folder-and-installing-borg) · [4 Init + SSH key](#4-ssh-key--repository-init) · [5 Key export](#5-export-the-key) · [6–8 Backups & sizes](#6-8-backups-first-and-second-sizes-chunks) · [9 Check](#9-integrity-check) · [10–11 Restore](#10-11-delete-and-restore) · [12 Automation](#12-automation-retention-compact) · [Brain teasers](#brain-teasers) · [How to test](#how-to-test)
 
 ---
 
@@ -182,3 +182,19 @@ cd ~ && borg extract --list --strip-components 2 ::first home/csa/important-file
 - The passphrase is stored in plaintext in `~/.borg-passphrase` on web (needed for automation). Root on web can read it and therefore decrypt the backups.
 - An attacker on web can also run `borg delete`. Add `--append-only` to the `borg serve` command in `authorized_keys` to make the backups immutable from the client side; prune then has to run on the server.
 - Backups are on one machine in the same LAN, so this is not 3-2-1 (no off-site or offline copy).
+
+## How to test
+```bash
+ssh csa-web
+export BORG_REPO=ssh://csa@172.30.0.15/~/backups BORG_PASSCOMMAND="cat $HOME/.borg-passphrase"
+systemctl list-timers borg-backup.timer        # next run within 5 min
+borg list --last 3                             # auto-<timestamp> archives (+ first, second)
+borg check && echo OK                          # repository consistent
+
+# restore test
+rm -rf /tmp/restore && mkdir /tmp/restore && cd /tmp/restore
+borg extract ::$(borg list --last 1 --short) && diff -r home/csa/important-files ~/important-files && echo identical
+
+# key backup works (repo key in the git repo: backup/borg-key.txt, passphrase backup/borg-passphrase)
+journalctl -u borg-backup.service -n 5 --no-pager
+```
